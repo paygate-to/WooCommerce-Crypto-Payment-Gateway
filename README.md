@@ -6,7 +6,7 @@ Cryptocurrency Payment Gateway with instant payouts to your wallet and without K
 
 ## Features
 
-- Accept **Bitcoin, Solana, Monero, Zcash, ETH, USDT, USDC** and hundreds of other coins and tokens on BTC, BCH, LTC, DOGE, ETH, ERC20, BEP20, Polygon, Arbitrum, Base, Optimism, Avalanche-C, Solana, Tron (TRC20), TON and more ([full list and minimums](https://paygate.to/crypto-payment-gateway-no-kyc-instant-payouts/#minimumorder)).
+- Accept **Bitcoin, Solana, Monero, Zcash, ETH, USDT, USDC** and hundreds of other coins and tokens on BTC, BCH, LTC, DOGE, ETH, ERC20, BEP20, Polygon, Arbitrum, Base, Optimism, Avalanche-C, Solana, Tron (TRC20), TON, the XRP Ledger and more ([full list and minimums](https://paygate.to/crypto-payment-gateway-no-kyc-instant-payouts/#minimumorder)).
 - **Instant payouts**: crypto is forwarded to your wallet the moment the payment is confirmed, with no delay or holds.
 - **No KYC and no registration**: you and your customers stay anonymous.
 - **QR code on your own site** with a unique address for every order, or one **Multicoin** option where the customer picks any coin on the hosted page.
@@ -40,7 +40,7 @@ Cryptocurrency Payment Gateway with instant payouts to your wallet and without K
 
    ![Accepted Coins table with Bitcoin enabled](docs/screenshots/wc-crypto-05-coin-table.png)
 
-5. **Multicoin (optional)**: tick **Enable** and fill in one wallet per network: EVM, Bitcoin (BTC), Bitcoin Cash, Litecoin, Dogecoin, **Solana (SOL)**, TRC20, **Monero (XMR)**, **Zcash (ZEC)** and TON. Save.
+5. **Multicoin (optional)**: tick **Enable** and fill in one wallet per network: EVM, Bitcoin (BTC), Bitcoin Cash, Litecoin, Dogecoin, **Solana (SOL)**, TRC20, **Monero (XMR)**, **Zcash (ZEC)**, TON and **XRP** (`r...`, `r...?dt=TAG` with a destination tag, or an X-address). Save.
 
    ![Multicoin wallet fields including Solana, Monero and Zcash](docs/screenshots/wc-crypto-06-multicoin-wallets.png)
 
@@ -59,7 +59,7 @@ Cryptocurrency Payment Gateway with instant payouts to your wallet and without K
 | Setting | Description | Default |
 |---|---|---|
 | Accepted Coins (individual coins) | Tick a coin and enter its payout wallet. The list is loaded live from PayGate.to. | none |
-| Wallet fields (Multicoin) | EVM, BTC, BCH, LTC, DOGE, SOL, TRC20, XMR, ZEC, TON. At least one is required. | empty |
+| Wallet fields (Multicoin) | EVM, BTC, BCH, LTC, DOGE, SOL, TRC20, XMR, ZEC, TON, XRP. At least one is required. | empty |
 | Custom API Domain | Your free dedicated API endpoint or white-label domain. | api.paygate.to |
 | Custom Domain (Multicoin) | Domain of the hosted checkout page. | checkout.paygate.sbs |
 | Underpaid Tolerance | Accept payments slightly below the total (0–10%). | 1% |
