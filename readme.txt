@@ -4,7 +4,7 @@ Donate link: https://paygate.to/
 Tags: woocommerce,payment,crypto,gateway
 Requires at least: 5.8
 Tested up to: 7.1
-Stable tag: 1.2.3
+Stable tag: 1.2.4
 Requires PHP: 7.2
 WC requires at least: 5.8
 WC tested up to: 11.2.2
@@ -35,7 +35,7 @@ Accept crypto payments directly on your WooCommerce website, each order is assig
 * Multi-currency support.
 * Supported networks: BTC - BCH - Monero (XMR) - Zcash (ZEC) - LTC - doge - ETH - PYUSD - TRC20 - ERC20 - BEP20 - Arbitrum - Polygon - AVAX-C - Optimism - Base - Solana - Monad - Linea - XRP Ledger [check the full list of supported coins and minimum order value per coin](https://paygate.to/crypto-payment-gateway-no-kyc-instant-payouts/#minimumorder).
 * Optional hosted multi-coin mode to enable all cryptocurrencies at one enabled payment method with custom domain name option support.
-* Use your own custom domain name for all API calls (optional feature).
+* Your own dedicated API endpoint for all API calls (required), and your own checkout domain for the hosted multi-coin mode (required).
 
 Minimum allowed order amount varies per crypto coin you can [check the full list of supported coins and minimum order value per coin](https://paygate.to/crypto-payment-gateway-no-kyc-instant-payouts/#minimumorder).
 
@@ -83,6 +83,13 @@ Our plugin is tested to mark orders as processing automatically after payment. Y
 4. screenshot-4.png
 
 == Changelog ==
+
+= V1.2.4 =
+
+* Changed: your own dedicated API endpoint is now required for both modes, and the multi-coin mode also needs your own checkout domain. The shared api.paygate.to and checkout.paygate.to no longer accept store payments, so there is no longer a default.
+* Changed: saving the settings with a missing or shared address shows an error. Until they are set, the gateway shows customers a clear message at checkout and creates no payment.
+* Changed: the admin notice is now an error that stays until the settings are fixed.
+* Changed: the multi-coin checkout link now passes your checkout domain to the payment page, so it stays on your own domain, including when your endpoint runs behind your own server.
 
 = V1.2.3 =
 
@@ -188,5 +195,8 @@ Our plugin is tested to mark orders as processing automatically after payment. Y
 
 
 == Upgrade Notice ==
+
+= V1.2.4 =
+Action required: add your free dedicated API endpoint (and, for the multi-coin mode, your own checkout domain) in the PayGate settings. The shared PayGate addresses no longer accept store payments.
 
 Checkout new plugin features. Always make sure to insert your payout wallet for active gateways.

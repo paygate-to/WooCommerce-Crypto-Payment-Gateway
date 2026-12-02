@@ -176,7 +176,7 @@ function paygatedottocryptogateway_init_dynamic_gateway() {
             $this->dynamic_tolerance_percentage = sanitize_text_field($this->get_option('dynamic_tolerance_percentage'));
             $this->dynamic_blockchain_fees      = $this->get_option('dynamic_blockchain_fees');
             $this->icon_url                     = sanitize_url($this->get_option('icon_url'));
-            $this->dynamic_custom_api_domain    = paygatedottocryptogateway_sanitize_domain($this->get_option('dynamic_custom_api_domain'), PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_API_DOMAIN);
+            $this->dynamic_custom_api_domain    = paygatedottocryptogateway_valid_api_domain($this->get_option('dynamic_custom_api_domain'));
 
             $paygatedottocryptogateway_dynamic_stored_config = $this->get_option('coin_config');
             $this->dynamic_coin_config = is_array($paygatedottocryptogateway_dynamic_stored_config) ? $paygatedottocryptogateway_dynamic_stored_config : array();
@@ -212,11 +212,11 @@ function paygatedottocryptogateway_init_dynamic_gateway() {
                     'type'        => 'text',
                     'description' => sprintf(
         /* translators: %s: link to the custom domain guide */
-        esc_html__('Paste your free dedicated API endpoint from the %s (for example api-yourshop-1a2b….paygate.to) to keep payments running when the shared api.paygate.to is under attack. You can also use your own white-label domain. Leave as api.paygate.to to use the shared API.', 'crypto-payment-gateway'),
-        '<a href="' . esc_url('https://paygate.to/white-label-api-custom-domain-guide/#dedicated-endpoint') . '" target="_blank" rel="noopener noreferrer">' . esc_html__('custom domain guide', 'crypto-payment-gateway') . '</a>'
+        esc_html__('Required. Paste your free dedicated API endpoint from the %s (for example api-yourshop-1a2b….paygate.to), or your own white-label API domain. The shared api.paygate.to is no longer accepted.', 'crypto-payment-gateway'),
+        '<a href="' . esc_url(PAYGATEDOTTOCRYPTOGATEWAY_GUIDE_URL . '#dedicated-endpoint') . '" target="_blank" rel="noopener noreferrer">' . esc_html__('custom domain guide', 'crypto-payment-gateway') . '</a>'
     ),
-                    'default'     => PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_API_DOMAIN,
-                    'placeholder' => PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_API_DOMAIN,
+                    'default'     => '',
+                    'placeholder' => 'api-yourshop-1a2b3c4d5e6f7a8b9c0d1e2f.paygate.to',
                     'desc_tip'    => false,
                 ),
                 'dynamic_tolerance_percentage' => array(
@@ -272,7 +272,7 @@ function paygatedottocryptogateway_init_dynamic_gateway() {
                 </th>
                 <td class="forminp">
                     <?php if (empty($paygatedottocryptogateway_dynamic_map)) : ?>
-                        <p><?php echo esc_html__('Could not fetch the coin list from PayGate right now. Please save and reload the page, or check your server\'s outbound connection.', 'crypto-payment-gateway'); ?></p>
+                        <p><?php echo esc_html__('Could not fetch the coin list from PayGate right now. Check Custom API Domain above, save and reload the page, or check your server\'s outbound connection.', 'crypto-payment-gateway'); ?></p>
                     <?php else : ?>
                         <p class="description" style="margin-bottom:10px;">
                             <?php echo esc_html__('Tick each coin you want to accept and enter the payout wallet address for it. Coins without a wallet address will not be offered at checkout.', 'crypto-payment-gateway'); ?>
@@ -326,10 +326,10 @@ function paygatedottocryptogateway_init_dynamic_gateway() {
         }
 
         /**
-         * Normalise the API domain on save (WC_Settings_API validate_{key}_field hook).
+         * Normalise and check the API endpoint on save (WC_Settings_API validate_{key}_field hook).
          */
         public function validate_dynamic_custom_api_domain_field($key, $value) {
-            return paygatedottocryptogateway_sanitize_domain(is_null($value) ? '' : wp_unslash($value), PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_API_DOMAIN);
+            return paygatedottocryptogateway_check_api_domain_setting(is_null($value) ? '' : wp_unslash($value));
         }
 
         /**
@@ -502,6 +502,11 @@ function paygatedottocryptogateway_init_dynamic_gateway() {
         }
 
         public function process_payment($order_id) {
+            // No own PayGate API endpoint yet: tell the customer, create nothing.
+            if ('' === $this->dynamic_custom_api_domain) {
+                paygatedottocryptogateway_add_notice(paygatedottocryptogateway_not_configured_message(), 'error');
+                return null;
+            }
             $order = wc_get_order($order_id);
 
             $paygatedottocryptogateway_dynamic_coins = $this->paygatedotto_dynamic_get_enabled_coins();

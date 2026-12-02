@@ -13,7 +13,7 @@ Cryptocurrency Payment Gateway with instant payouts to your wallet and without K
 - Payment confirmations signed by PayGate.to and verified by the module: orders are marked paid by themselves.
 - Choose who pays the blockchain fee: you or the customer.
 - If a customer sends the wrong token or uses the wrong network, supported tokens are still forwarded to you automatically.
-- Works with your own checkout domain and a free dedicated API endpoint ([custom domain guide](https://paygate.to/white-label-api-custom-domain-guide/)).
+- Requires a free dedicated API endpoint, plus your own checkout domain for Multicoin ([custom domain guide](https://paygate.to/white-label-api-custom-domain-guide/)). The shared api.paygate.to and checkout.paygate.to no longer accept store payments.
 - Fees: **1% flat rate + blockchain fees**.
 
 📘 **Step-by-step guide with screenshots:** [https://paygate.to/crypto-payment-gateway-no-kyc-instant-payouts/woocommerce/](https://paygate.to/crypto-payment-gateway-no-kyc-instant-payouts/woocommerce/)
@@ -60,8 +60,8 @@ Cryptocurrency Payment Gateway with instant payouts to your wallet and without K
 |---|---|---|
 | Accepted Coins (individual coins) | Tick a coin and enter its payout wallet. The list is loaded live from PayGate.to. | none |
 | Wallet fields (Multicoin) | EVM, BTC, BCH, LTC, DOGE, SOL, TRC20, XMR, ZEC, TON, XRP. At least one is required. | empty |
-| Custom API Domain | Your free dedicated API endpoint or white-label domain. | api.paygate.to |
-| Custom Domain (Multicoin) | Domain of the hosted checkout page. | checkout.paygate.sbs |
+| Custom API Domain | Required. Your free dedicated API endpoint (api-….paygate.to) or your own API domain. | none |
+| Custom Domain (Multicoin) | Required for Multicoin. Your own domain for the hosted checkout page, e.g. checkout.yourdomain.com. | none |
 | Underpaid Tolerance | Accept payments slightly below the total (0–10%). | 1% |
 | Customer Pays Blockchain Fees | Add the estimated network fee to the amount the customer sends. | off |
 | Custom Logo URL, colours (Multicoin) | Branding of the hosted page. | empty |
@@ -75,7 +75,7 @@ Cryptocurrency Payment Gateway with instant payouts to your wallet and without K
 ## Troubleshooting
 
 - **The method does not show at checkout**: at least one coin needs both the tick and a wallet (Multicoin: one wallet).
-- **"Could not fetch the coin list"**: allow outbound HTTPS from your server to `api.paygate.to`.
+- **"Could not fetch the coin list"**: check Custom API Domain, and allow outbound HTTPS from your server to your API endpoint.
 - **"Error checking payment status" on the QR page**: set **Settings › Permalinks** to anything except "Plain"; the live status also needs WordPress at the domain root, not in a subfolder.
 - **Order stays Pending after payment**: make sure nothing blocks or caches `/wp-json/`. See [WooCommerce troubleshooting](https://paygate.to/woocommerce-payment-gateway-troubleshooting/).
 

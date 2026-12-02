@@ -55,8 +55,8 @@ protected $logo_url;
     'xrp'          => sanitize_text_field($this->get_option('multicoin_wallet_xrp')),
 );
 		$this->multicoin_tolerance_percentage = sanitize_text_field($this->get_option('multicoin_tolerance_percentage'));
-		$this->multicoin_custom_domain = paygatedottocryptogateway_sanitize_domain($this->get_option('multicoin_custom_domain'), PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_CHECKOUT_DOMAIN);
-		$this->multicoin_custom_api_domain = paygatedottocryptogateway_sanitize_domain($this->get_option('multicoin_custom_api_domain'), PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_API_DOMAIN);
+		$this->multicoin_custom_domain = paygatedottocryptogateway_valid_checkout_domain($this->get_option('multicoin_custom_domain'));
+		$this->multicoin_custom_api_domain = paygatedottocryptogateway_valid_api_domain($this->get_option('multicoin_custom_api_domain'));
 		$this->multicoin_blockchain_fees = $this->get_option('multicoin_blockchain_fees');
         $this->icon_url     = sanitize_url($this->get_option('icon_url'));
 
@@ -83,10 +83,11 @@ protected $logo_url;
                 'type'        => 'text',
                 'description' => sprintf(
         /* translators: %s: link to the custom domain guide */
-        esc_html__('Follow the %s to use your own domain name for the checkout pages and links.', 'crypto-payment-gateway'),
-        '<a href="' . esc_url('https://paygate.to/white-label-api-custom-domain-guide/') . '" target="_blank" rel="noopener noreferrer">' . esc_html__('custom domain guide', 'crypto-payment-gateway') . '</a>'
+        esc_html__('Required. Your own checkout domain, for example checkout.yourdomain.com. Connect it with the %s. PayGate addresses such as checkout.paygate.to are no longer accepted.', 'crypto-payment-gateway'),
+        '<a href="' . esc_url(PAYGATEDOTTOCRYPTOGATEWAY_GUIDE_URL) . '" target="_blank" rel="noopener noreferrer">' . esc_html__('custom domain guide', 'crypto-payment-gateway') . '</a>'
     ),
-                'default'     => esc_html__('checkout.paygate.sbs', 'crypto-payment-gateway'), // Escaping default value
+                'default'     => '',
+                'placeholder' => 'checkout.yourdomain.com',
                 'desc_tip'    => false,
             ),
             'multicoin_custom_api_domain' => array(
@@ -94,11 +95,11 @@ protected $logo_url;
                 'type'        => 'text',
                 'description' => sprintf(
         /* translators: %s: link to the custom domain guide */
-        esc_html__('Paste your free dedicated API endpoint from the %s (for example api-yourshop-1a2b….paygate.to) to keep payments running when the shared api.paygate.to is under attack. You can also use your own white-label domain. Leave as api.paygate.to to use the shared API.', 'crypto-payment-gateway'),
-        '<a href="' . esc_url('https://paygate.to/white-label-api-custom-domain-guide/#dedicated-endpoint') . '" target="_blank" rel="noopener noreferrer">' . esc_html__('custom domain guide', 'crypto-payment-gateway') . '</a>'
+        esc_html__('Required. Paste your free dedicated API endpoint from the %s (for example api-yourshop-1a2b….paygate.to), or your own white-label API domain. The shared api.paygate.to is no longer accepted.', 'crypto-payment-gateway'),
+        '<a href="' . esc_url(PAYGATEDOTTOCRYPTOGATEWAY_GUIDE_URL . '#dedicated-endpoint') . '" target="_blank" rel="noopener noreferrer">' . esc_html__('custom domain guide', 'crypto-payment-gateway') . '</a>'
     ),
-                'default'     => PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_API_DOMAIN,
-                'placeholder' => PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_API_DOMAIN,
+                'default'     => '',
+                'placeholder' => 'api-yourshop-1a2b3c4d5e6f7a8b9c0d1e2f.paygate.to',
                 'desc_tip'    => false,
             ),
             'description' => array(
@@ -229,17 +230,17 @@ protected $logo_url;
     }
 	
     /**
-     * Normalise the checkout domain on save (WC_Settings_API validate_{key}_field hook).
+     * Normalise and check the checkout domain on save (WC_Settings_API validate_{key}_field hook).
      */
     public function validate_multicoin_custom_domain_field($key, $value) {
-        return paygatedottocryptogateway_sanitize_domain(is_null($value) ? '' : wp_unslash($value), PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_CHECKOUT_DOMAIN);
+        return paygatedottocryptogateway_check_checkout_domain_setting(is_null($value) ? '' : wp_unslash($value));
     }
 
     /**
-     * Normalise the API domain on save (WC_Settings_API validate_{key}_field hook).
+     * Normalise and check the API endpoint on save (WC_Settings_API validate_{key}_field hook).
      */
     public function validate_multicoin_custom_api_domain_field($key, $value) {
-        return paygatedottocryptogateway_sanitize_domain(is_null($value) ? '' : wp_unslash($value), PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_API_DOMAIN);
+        return paygatedottocryptogateway_check_api_domain_setting(is_null($value) ? '' : wp_unslash($value));
     }
 
 	 // Add this method to validate the wallet address in wp-admin
@@ -300,6 +301,11 @@ public function process_admin_options() {
 }
 	
     public function process_payment($order_id) {
+        // No own PayGate connection yet (API endpoint + checkout domain): tell the customer, create nothing.
+        if ('' === $this->multicoin_custom_api_domain || '' === $this->multicoin_custom_domain) {
+            paygatedottocryptogateway_add_notice(paygatedottocryptogateway_not_configured_message(), 'error');
+            return null;
+        }
         $order = wc_get_order($order_id);
         $paygatedottocryptogateway_multicoinmulticoin_currency = get_woocommerce_currency();
 		$paygatedottocryptogateway_multicoinmulticoin_total = $order->get_total();
@@ -433,7 +439,7 @@ if (is_wp_error($paygatedottocryptogateway_multicoinmulticoin_gen_wallet)) {
         // Redirect to payment page
         return array(
             'result'   => 'success',
-            'redirect' => 'https://' . $this->multicoin_custom_domain . '/crypto/hosted.php?payment_token=' . $paygatedottocryptogateway_multicoinmulticoin_gen_addressIn . '&add_fees=' . $paygatedottocryptogateway_multicoinmulticoin_fees_value . (isset($this->logo_url) && $this->logo_url ? '&logo=' . urlencode($this->logo_url) : '') . (isset($this->background_color) && $this->background_color ? '&background=' . urlencode($this->background_color) : '') . (isset($this->theme_color) && $this->theme_color ? '&theme=' . urlencode($this->theme_color) : '') . (isset($this->button_color) && $this->button_color ? '&button=' . urlencode($this->button_color) : ''),);
+            'redirect' => 'https://' . $this->multicoin_custom_domain . '/crypto/hosted.php?payment_token=' . $paygatedottocryptogateway_multicoinmulticoin_gen_addressIn . '&add_fees=' . $paygatedottocryptogateway_multicoinmulticoin_fees_value . '&domain=' . rawurlencode($this->multicoin_custom_domain) . (isset($this->logo_url) && $this->logo_url ? '&logo=' . urlencode($this->logo_url) : '') . (isset($this->background_color) && $this->background_color ? '&background=' . urlencode($this->background_color) : '') . (isset($this->theme_color) && $this->theme_color ? '&theme=' . urlencode($this->theme_color) : '') . (isset($this->button_color) && $this->button_color ? '&button=' . urlencode($this->button_color) : ''),);
     }
 
 

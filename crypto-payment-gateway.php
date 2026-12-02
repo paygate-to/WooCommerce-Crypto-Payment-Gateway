@@ -3,7 +3,7 @@
  * Plugin Name: Crypto Payment Gateway with Instant Payouts
  * Plugin URI: https://paygate.to/crypto-payment-gateway-no-kyc-instant-payouts/
  * Description: Cryptocurrency Payment Gateway with instant payouts to your wallet and without KYC hosted directly on your website.
- * Version: 1.2.3
+ * Version: 1.2.4
  * Requires Plugins: woocommerce
  * Requires at least: 5.8
  * WC requires at least: 5.8
@@ -127,21 +127,20 @@ function paygatedottocryptogateway_enqueue_styles() {
 add_action('wp_enqueue_scripts', 'paygatedottocryptogateway_enqueue_styles');
 
 /**
- * Default PayGate hosts, used when a gateway's custom domain setting is empty.
+ * A store must use its own PayGate connection: the shared api.paygate.to / api.paygate.sbs
+ * and the shared hosted checkout no longer accept store traffic. There is no default host;
+ * a gateway without its own API endpoint and checkout domain shows a clear error at checkout.
  */
-if (!defined('PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_API_DOMAIN')) {
-    define('PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_API_DOMAIN', 'api.paygate.to');
-}
-if (!defined('PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_CHECKOUT_DOMAIN')) {
-    define('PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_CHECKOUT_DOMAIN', 'checkout.paygate.sbs');
+if (!defined('PAYGATEDOTTOCRYPTOGATEWAY_GUIDE_URL')) {
+    define('PAYGATEDOTTOCRYPTOGATEWAY_GUIDE_URL', 'https://paygate.to/white-label-api-custom-domain-guide/');
 }
 
 /**
  * Normalise a custom domain setting to a bare host (optionally with a path).
  *
  * Strips the scheme, surrounding whitespace and trailing slashes, so admins can
- * paste either "api.example.com" or "https://api.example.com/". Falls back to
- * the given default when the value is empty or not a valid host.
+ * paste either "api.example.com" or "https://api.example.com/". Returns the given
+ * default (empty by default) when the value is empty or not a valid host.
  *
  * @param string $paygatedottocryptogateway_domain  Raw setting value.
  * @param string $paygatedottocryptogateway_default Fallback host.
@@ -165,9 +164,108 @@ function paygatedottocryptogateway_sanitize_domain($paygatedottocryptogateway_do
 }
 
 /**
+ * Whether a host belongs to PayGate itself (paygate.to / paygate.sbs and their subdomains).
+ *
+ * @param string $paygatedottocryptogateway_host Lowercase host name.
+ * @return bool
+ */
+function paygatedottocryptogateway_is_paygate_host($paygatedottocryptogateway_host) {
+    return 'paygate.to' === $paygatedottocryptogateway_host || 'paygate.sbs' === $paygatedottocryptogateway_host
+        || (bool) preg_match('/\.paygate\.(to|sbs)$/', $paygatedottocryptogateway_host);
+}
+
+/**
+ * The host part of a sanitised domain setting, lowercased ('' when there is none).
+ *
+ * @param string $paygatedottocryptogateway_domain Sanitised domain (may include a path).
+ * @return string
+ */
+function paygatedottocryptogateway_domain_host($paygatedottocryptogateway_domain) {
+    if ('' === (string) $paygatedottocryptogateway_domain) {
+        return '';
+    }
+    $paygatedottocryptogateway_host = wp_parse_url('https://' . $paygatedottocryptogateway_domain, PHP_URL_HOST);
+    return is_string($paygatedottocryptogateway_host) ? strtolower(rtrim($paygatedottocryptogateway_host, '.')) : '';
+}
+
+/**
+ * The store's API endpoint: a dedicated PayGate endpoint (api-….paygate.to) or the
+ * merchant's own API domain. Empty when the setting is empty, invalid, or another
+ * PayGate address such as the shared api.paygate.to.
+ *
+ * @param string $paygatedottocryptogateway_value Raw or saved setting value.
+ * @return string
+ */
+function paygatedottocryptogateway_valid_api_domain($paygatedottocryptogateway_value) {
+    $paygatedottocryptogateway_domain = paygatedottocryptogateway_sanitize_domain($paygatedottocryptogateway_value);
+    $paygatedottocryptogateway_host   = paygatedottocryptogateway_domain_host($paygatedottocryptogateway_domain);
+    if ('' === $paygatedottocryptogateway_host || false === strpos($paygatedottocryptogateway_host, '.')) {
+        return '';
+    }
+    if (preg_match('/^api-(?:[a-z0-9]{1,34}-)?[0-9a-f]{24}\.paygate\.to$/', $paygatedottocryptogateway_host)) {
+        return $paygatedottocryptogateway_host;
+    }
+    return paygatedottocryptogateway_is_paygate_host($paygatedottocryptogateway_host) ? '' : $paygatedottocryptogateway_domain;
+}
+
+/**
+ * The store's own checkout domain (connected to its worker). PayGate addresses such as
+ * checkout.paygate.to are not accepted. Empty when not set or not valid.
+ *
+ * @param string $paygatedottocryptogateway_value Raw or saved setting value.
+ * @return string
+ */
+function paygatedottocryptogateway_valid_checkout_domain($paygatedottocryptogateway_value) {
+    $paygatedottocryptogateway_domain = paygatedottocryptogateway_sanitize_domain($paygatedottocryptogateway_value);
+    $paygatedottocryptogateway_host   = paygatedottocryptogateway_domain_host($paygatedottocryptogateway_domain);
+    if ('' === $paygatedottocryptogateway_host || false === strpos($paygatedottocryptogateway_host, '.') || paygatedottocryptogateway_is_paygate_host($paygatedottocryptogateway_host)) {
+        return '';
+    }
+    return $paygatedottocryptogateway_domain;
+}
+
+/**
+ * Settings-save check for the API endpoint field: keeps what the admin typed (normalised)
+ * and explains why it cannot be used.
+ *
+ * @param string $paygatedottocryptogateway_value Posted value.
+ * @return string
+ */
+function paygatedottocryptogateway_check_api_domain_setting($paygatedottocryptogateway_value) {
+    $paygatedottocryptogateway_domain = paygatedottocryptogateway_sanitize_domain($paygatedottocryptogateway_value);
+    if ('' === paygatedottocryptogateway_valid_api_domain($paygatedottocryptogateway_domain)) {
+        WC_Admin_Settings::add_error(__('PayGate: the API endpoint is required. Paste your free dedicated API endpoint (api-yourshop-….paygate.to) or your own API domain. The shared api.paygate.to is no longer accepted.', 'crypto-payment-gateway'));
+    }
+    return $paygatedottocryptogateway_domain;
+}
+
+/**
+ * Settings-save check for the checkout domain field.
+ *
+ * @param string $paygatedottocryptogateway_value Posted value.
+ * @return string
+ */
+function paygatedottocryptogateway_check_checkout_domain_setting($paygatedottocryptogateway_value) {
+    $paygatedottocryptogateway_domain = paygatedottocryptogateway_sanitize_domain($paygatedottocryptogateway_value);
+    if ('' === paygatedottocryptogateway_valid_checkout_domain($paygatedottocryptogateway_domain)) {
+        WC_Admin_Settings::add_error(__('PayGate: your own checkout domain is required for Multicoin, for example checkout.yourdomain.com. PayGate addresses such as checkout.paygate.to are no longer accepted.', 'crypto-payment-gateway'));
+    }
+    return $paygatedottocryptogateway_domain;
+}
+
+/**
+ * The message a customer sees when a gateway is not set up with its own PayGate connection.
+ *
+ * @return string
+ */
+function paygatedottocryptogateway_not_configured_message() {
+    return __('Payment error:', 'crypto-payment-gateway') . ' ' . __('This payment method is not set up yet. Please choose another payment method or contact the store.', 'crypto-payment-gateway');
+}
+
+/**
  * Read a gateway's configured API domain outside the gateway instance (e.g. in
- * the REST payment callback or the coin list helper), falling back to the
- * default PayGate API host.
+ * the REST payment callback or the coin list helper). Empty when the gateway
+ * has no valid API endpoint.
  *
  * @param string $paygatedottocryptogateway_gateway_id Gateway id.
  * @param string $paygatedottocryptogateway_option_key Settings key holding the API domain.
@@ -179,11 +277,11 @@ function paygatedottocryptogateway_get_api_domain($paygatedottocryptogateway_gat
         ? $paygatedottocryptogateway_settings[$paygatedottocryptogateway_option_key]
         : '';
 
-    return paygatedottocryptogateway_sanitize_domain($paygatedottocryptogateway_value, PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_API_DOMAIN);
+    return paygatedottocryptogateway_valid_api_domain($paygatedottocryptogateway_value);
 }
 
 /**
- * Build a PayGate API URL on the configured (custom or default) API domain.
+ * Build a PayGate API URL on the gateway's own API endpoint ('' when there is none).
  *
  * Query values are RFC 3986 encoded via add_query_arg() and the final URL is
  * passed through esc_url_raw() before being used in wp_remote_get()/wp_remote_post().
@@ -195,7 +293,7 @@ function paygatedottocryptogateway_get_api_domain($paygatedottocryptogateway_gat
  */
 function paygatedottocryptogateway_api_url($paygatedottocryptogateway_domain, $paygatedottocryptogateway_path, $paygatedottocryptogateway_args = array()) {
     if ('' === (string) $paygatedottocryptogateway_domain) {
-        $paygatedottocryptogateway_domain = PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_API_DOMAIN;
+        return '';
     }
 
     $paygatedottocryptogateway_url = 'https://' . $paygatedottocryptogateway_domain . '/' . ltrim($paygatedottocryptogateway_path, '/');
@@ -208,23 +306,31 @@ function paygatedottocryptogateway_api_url($paygatedottocryptogateway_domain, $p
 }
 
 /**
- * Admin notice: while an enabled PayGate gateway still uses the shared api.paygate.to,
- * point the store manager to a free dedicated API endpoint. Dismissed per user.
+ * Admin notice: an enabled PayGate gateway has no API endpoint of its own (or, for Multicoin,
+ * no checkout domain of its own), so customers who choose it get an error. Shown until fixed.
  */
 function paygatedottocryptogateway_endpoint_notice() {
-    if (!current_user_can('manage_woocommerce') || get_user_meta(get_current_user_id(), 'paygatedottocryptogateway_endpoint_notice_dismissed', true)) {
+    if (!current_user_can('manage_woocommerce')) {
         return;
     }
 
     $paygatedottocryptogateway_gateways = array(
-        'paygatedotto-crypto-payment-gateway-dynamic'   => 'dynamic_custom_api_domain',
-        'paygatedotto-crypto-payment-gateway-multicoin' => 'multicoin_custom_api_domain',
+        'paygatedotto-crypto-payment-gateway-dynamic'   => array('dynamic_custom_api_domain', ''),
+        'paygatedotto-crypto-payment-gateway-multicoin' => array('multicoin_custom_api_domain', 'multicoin_custom_domain'),
     );
     $paygatedottocryptogateway_section = '';
-    foreach ($paygatedottocryptogateway_gateways as $paygatedottocryptogateway_id => $paygatedottocryptogateway_key) {
+    foreach ($paygatedottocryptogateway_gateways as $paygatedottocryptogateway_id => $paygatedottocryptogateway_keys) {
         $paygatedottocryptogateway_settings = get_option('woocommerce_' . $paygatedottocryptogateway_id . '_settings', array());
-        if (is_array($paygatedottocryptogateway_settings) && isset($paygatedottocryptogateway_settings['enabled']) && 'yes' === $paygatedottocryptogateway_settings['enabled']
-            && PAYGATEDOTTOCRYPTOGATEWAY_DEFAULT_API_DOMAIN === paygatedottocryptogateway_get_api_domain($paygatedottocryptogateway_id, $paygatedottocryptogateway_key)) {
+        if (!is_array($paygatedottocryptogateway_settings) || !isset($paygatedottocryptogateway_settings['enabled']) || 'yes' !== $paygatedottocryptogateway_settings['enabled']) {
+            continue;
+        }
+        $paygatedottocryptogateway_api = isset($paygatedottocryptogateway_settings[$paygatedottocryptogateway_keys[0]]) ? $paygatedottocryptogateway_settings[$paygatedottocryptogateway_keys[0]] : '';
+        $paygatedottocryptogateway_missing = ('' === paygatedottocryptogateway_valid_api_domain($paygatedottocryptogateway_api));
+        if ('' !== $paygatedottocryptogateway_keys[1]) {
+            $paygatedottocryptogateway_checkout = isset($paygatedottocryptogateway_settings[$paygatedottocryptogateway_keys[1]]) ? $paygatedottocryptogateway_settings[$paygatedottocryptogateway_keys[1]] : '';
+            $paygatedottocryptogateway_missing  = $paygatedottocryptogateway_missing || ('' === paygatedottocryptogateway_valid_checkout_domain($paygatedottocryptogateway_checkout));
+        }
+        if ($paygatedottocryptogateway_missing) {
             $paygatedottocryptogateway_section = $paygatedottocryptogateway_id;
             break;
         }
@@ -233,36 +339,20 @@ function paygatedottocryptogateway_endpoint_notice() {
         return;
     }
 
-    $paygatedottocryptogateway_guide_url    = 'https://paygate.to/white-label-api-custom-domain-guide/#dedicated-endpoint';
     $paygatedottocryptogateway_settings_url = admin_url('admin.php?page=wc-settings&tab=checkout&section=' . $paygatedottocryptogateway_section);
-    $paygatedottocryptogateway_dismiss_url  = wp_nonce_url(add_query_arg('paygatedottocryptogateway_dismiss_endpoint_notice', '1'), 'paygatedottocryptogateway_dismiss_endpoint_notice');
 
-    echo '<div class="notice notice-info"><p><strong>' . esc_html__('PayGate: protect your payments with a dedicated API endpoint.', 'crypto-payment-gateway') . '</strong> '
-        . esc_html__('Your store still uses the shared api.paygate.to. A free DDoS-protected endpoint of your own keeps your payments running when the shared address is under attack.', 'crypto-payment-gateway') . '</p><p>'
+    echo '<div class="notice notice-error"><p><strong>' . esc_html__('PayGate: crypto payments cannot be completed until you add your own API endpoint.', 'crypto-payment-gateway') . '</strong> '
+        . esc_html__('The shared api.paygate.to no longer accepts store payments, and Multicoin also needs your own checkout domain. Customers who choose PayGate at checkout see an error until this is fixed.', 'crypto-payment-gateway') . '</p><p>'
         . sprintf(
-            /* translators: 1: "Get your dedicated endpoint" link, 2: "Custom API Domain" field name, 3: "PayGate settings" link */
-            esc_html__('%1$s (about one minute), then paste it into %2$s in %3$s.', 'crypto-payment-gateway'),
-            '<a href="' . esc_url($paygatedottocryptogateway_guide_url) . '" target="_blank" rel="noopener noreferrer">' . esc_html__('Get your dedicated endpoint', 'crypto-payment-gateway') . '</a>',
-            '<strong>' . esc_html__('Custom API Domain', 'crypto-payment-gateway') . '</strong>',
+            /* translators: 1: "Get your dedicated endpoint" link, 2: "custom domain guide" link, 3: "PayGate settings" link */
+            esc_html__('%1$s (about one minute), connect a checkout domain with the %2$s if you use Multicoin, then paste them into %3$s.', 'crypto-payment-gateway'),
+            '<a href="' . esc_url(PAYGATEDOTTOCRYPTOGATEWAY_GUIDE_URL . '#dedicated-endpoint') . '" target="_blank" rel="noopener noreferrer">' . esc_html__('Get your dedicated endpoint', 'crypto-payment-gateway') . '</a>',
+            '<a href="' . esc_url(PAYGATEDOTTOCRYPTOGATEWAY_GUIDE_URL) . '" target="_blank" rel="noopener noreferrer">' . esc_html__('custom domain guide', 'crypto-payment-gateway') . '</a>',
             '<a href="' . esc_url($paygatedottocryptogateway_settings_url) . '">' . esc_html__('PayGate settings', 'crypto-payment-gateway') . '</a>'
         )
-        . ' <a href="' . esc_url($paygatedottocryptogateway_dismiss_url) . '">' . esc_html__('Dismiss', 'crypto-payment-gateway') . '</a></p></div>';
+        . '</p></div>';
 }
 add_action('admin_notices', 'paygatedottocryptogateway_endpoint_notice');
-
-/**
- * Remember that the current user dismissed the dedicated endpoint notice.
- */
-function paygatedottocryptogateway_dismiss_endpoint_notice() {
-    if (!isset($_GET['paygatedottocryptogateway_dismiss_endpoint_notice']) || !current_user_can('manage_woocommerce')) {
-        return;
-    }
-    check_admin_referer('paygatedottocryptogateway_dismiss_endpoint_notice');
-    update_user_meta(get_current_user_id(), 'paygatedottocryptogateway_endpoint_notice_dismissed', 1);
-    wp_safe_redirect(remove_query_arg(array('paygatedottocryptogateway_dismiss_endpoint_notice', '_wpnonce')));
-    exit;
-}
-add_action('admin_init', 'paygatedottocryptogateway_dismiss_endpoint_notice');
 
 		include_once(plugin_dir_path(__FILE__) . 'includes/paygatedottocryptogateway-callback-signature.php'); // PayGate callback signature verification (loads before the gateways)
 		include_once(plugin_dir_path(__FILE__) . 'includes/class-paygatedotto-crypto-payment-gateway-dynamic.php'); // Dynamic individual-coin gateway (replaces the per-coin files)
